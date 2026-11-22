@@ -37,9 +37,18 @@ const BARS_PER_LINE = 2;
 export const DEFAULT_TUPLET_SPAN = 4;
 
 /**
+ * 手の印。音の直前に置いてその音の手を指定する(時間は占めない。全角・小文字も可)。
+ * 順手のパートでは「この音から指定の手で交互を続ける」(順手の入れ替え)、
+ * それ以外では「この音だけ指定の手」(位置の奇偶の例外)。フラム(ロ・ラ)では最初に叩く手(前打音)を指す。
+ * @type {Readonly<Record<string, Hand>>}
+ */
+export const HAND_MARKS = Object.freeze({ L: 'L', l: 'L', 'Ｌ': 'L', R: 'R', r: 'R', 'Ｒ': 'R' });
+
+/**
  * 譜面の1要素。連符は「span 文字ぶんの時間に count 音を等間隔」(例: `3/4タタタ`)。
- * @typedef {{ kind: 'char', ch: string, line: number }
- *   | { kind: 'tuplet', count: number, span: number, chars: string[], line: number }} NotationItem
+ * hand = 手の印(連符では先頭の音の手)。
+ * @typedef {{ kind: 'char', ch: string, line: number, hand?: Hand }
+ *   | { kind: 'tuplet', count: number, span: number, chars: string[], line: number, hand?: Hand }} NotationItem
  */
 
 const PART_HEADER = /^\[(.+?)\]\s*(.*)$/;
@@ -118,9 +127,19 @@ export function parseLineItems(chars, line, warnings) {
   /** @type {NotationItem[]} */
   const items = [];
   let length = 0;
+  /** 直前の手の印(L/R)。次の音(連符なら先頭の音)に付く。時間は占めない */
+  /** @type {Hand | undefined} */
+  let hand;
   for (let i = 0; i < chars.length; i++) {
+    const mark = HAND_MARKS[chars[i]];
+    if (mark) {
+      if (hand) warnings.push({ line, message: `手の印が続いています。最後の印を使います: ${chars.join('')}` });
+      hand = mark;
+      continue;
+    }
     if (!isDigit(chars[i])) {
-      items.push({ kind: 'char', ch: chars[i], line });
+      items.push({ kind: 'char', ch: chars[i], line, ...(hand && { hand }) });
+      hand = undefined;
       length += 1;
       continue;
     }
@@ -147,10 +166,12 @@ export function parseLineItems(chars, line, warnings) {
       i = j - 1; // 数字部分だけ読み飛ばし、後ろは通常の文字として続ける
       continue;
     }
-    items.push({ kind: 'tuplet', count, span, chars: body, line });
+    items.push({ kind: 'tuplet', count, span, chars: body, line, ...(hand && { hand }) });
+    hand = undefined;
     length += span;
     i = j + count - 1;
   }
+  if (hand) warnings.push({ line, message: `手の印の後ろに音がありません(無視します): ${chars.join('')}` });
   return { items, length };
 }
 
@@ -297,11 +318,18 @@ function buildPartNotes(items, warnings, autoPlay, sequential) {
   for (const item of items) {
     if (item.kind === 'char') {
       const def = noteOf(item.ch, item.line);
-      if (def) push({ beat: at * BEATS_PER_CHAR, sound: def.sound, hand: handOf(at + 1, def), flam: def.flam });
+      if (!def && item.hand) warnings.push({ line: item.line, message: '休符・未対応の文字に手の印があります(無視します)' });
+      if (def) {
+        if (item.hand && sequential !== null) nextHand = item.hand; // 順手: ここから指定の手で交互
+        let hand = handOf(at + 1, def);
+        if (item.hand && sequential === null) hand = def.flam ? flip(item.hand) : item.hand; // 例外: この音だけ
+        push({ beat: at * BEATS_PER_CHAR, sound: def.sound, hand, flam: def.flam });
+      }
       at += 1;
       continue;
     }
-    const first = assignHand(at + 1, false); // 順手では使わない
+    if (item.hand && sequential !== null) nextHand = item.hand;
+    const first = item.hand ?? assignHand(at + 1, false); // 順手では使わない
     item.chars.forEach((ch, k) => {
       const def = noteOf(ch, item.line);
       if (!def) return;

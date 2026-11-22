@@ -21,6 +21,12 @@ export class AudioEngine {
    * suspendedのままにするため。最初のawaitより前でctx生成とresume()を済ませている。
    */
   async unlock() {
+    // iOS 17+(Safari): 既定の 'auto' だとマナーモード(消音スイッチ)で Web Audio が無音になる。
+    // 'playback' でメディア再生扱いにして鳴らす。非対応環境(PC・古いiOS)は存在チェックで素通り。
+    try {
+      const session = /** @type {any} */ (navigator).audioSession;
+      if (session) session.type = 'playback';
+    } catch { /* 設定できなくても続行 */ }
     if (!this.ctx) {
       const AC = window.AudioContext ?? /** @type {any} */ (window).webkitAudioContext;
       // 'interactive' = 出力遅延を最小寄りにする指定(叩いてから鳴るまでを短く)
@@ -39,6 +45,15 @@ export class AudioEngine {
     silent.connect(this.ctx.destination);
     silent.start(0);
     await resumed;
+  }
+
+  /**
+   * iOSは電話・Siri・タブ切替などで ctx が 'suspended' / 'interrupted' に戻ることがある。
+   * 叩いた/タップした入力の中で呼ばれる play から、非 running なら再度 resume を試みる(失敗は無視)
+   */
+  #wake() {
+    const ctx = /** @type {AudioContext} */ (this.ctx);
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
   }
 
   /** 録音音源などへの差し替え口 @param {Record<Sound, Voice>} voices */
@@ -72,6 +87,7 @@ export class AudioEngine {
    */
   play(sound, when = 0) {
     if (!this.ctx || !this.master || !this.voices) return;
+    this.#wake();
     this.voices[sound](this.ctx, Math.max(when, this.ctx.currentTime), this.master);
   }
 }

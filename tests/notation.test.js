@@ -314,3 +314,25 @@ test('順手: パートごとに最初の手から数え直す。指定なしの
   const r = parseNotation(`${HEADER}\n[A] 順手\n${pad('ドドド')}\n[B]\n${pad('ッドッド')}`);
   assert.deepEqual(r.chart.notes.map((n) => n.hand), ['R', 'L', 'R', 'L', 'L']);
 });
+
+const markHands = (body) => parseBody(body).chart.notes.map((n) => n.hand);
+
+test('手の印: 順手では、その音から指定の手で交互を続ける', () => {
+  assert.deepEqual(markHands('[a] 順手\nドドLドドドドドドドドドドドド').slice(0, 5), ['R', 'L', 'L', 'R', 'L']);
+});
+
+test('手の印: 順手以外は、その音だけ上書き(後ろは位置の奇偶のまま)', () => {
+  // ルールは R,L,R,L,R。4音目だけ印の R
+  assert.deepEqual(markHands('[a]\nドドドRドドドドドドドドドドドド').slice(0, 5), ['R', 'L', 'R', 'R', 'R']);
+});
+
+test('手の印: フラムは最初に叩く手(前打音)を指す。内部の hand は本音側', () => {
+  assert.deepEqual(markHands('[a]\nRロッッッッッッッッッッッッッ'), ['L']);
+});
+
+test('手の印: 時間を占めない。後ろに音がない印は警告', () => {
+  const r = parseBody('[a]\nドLドドドドドドドドドドドドドドドR');
+  assert.equal(r.totalBeats, 8);
+  assert.ok(r.warnings.some((w) => w.message.includes('手の印の後ろに音がありません')));
+  assert.ok(!r.warnings.some((w) => w.message.includes('文字です')));
+});
