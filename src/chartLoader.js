@@ -1,6 +1,6 @@
 import { CHARTS } from './data/charts.js';
 import { parseNotation } from './notation.js';
-import { parseSongIndex, pickSong, restrictSongs, groupDefaultSong } from './songIndex.js';
+import { parseSongIndex, pickSong, restrictSongs, groupDefaultSong, decodeSongId } from './songIndex.js';
 
 /** @typedef {import('./types.js').Chart} Chart */
 /** @typedef {import('./notation.js').NotationWarning} NotationWarning */
@@ -40,12 +40,6 @@ export async function loadSong(id) {
  * @returns {Promise<InitialChart>}
  */
 export async function loadChart(params) {
-  const requested = params.get('chart');
-  // in 演算子だと constructor / __proto__ などの継承されたプロパティも真になる。自前のキーだけを見る
-  if (requested !== null && Object.hasOwn(CHARTS, requested)) {
-    return { chart: CHARTS[requested], title: requested, warnings: [], id: requested, songs: [] };
-  }
-
   /** @type {NotationWarning[]} */
   const warnings = [];
   /** @param {string} message */
@@ -53,6 +47,29 @@ export async function loadChart(params) {
     console.warn(message);
     warnings.push({ line: 0, message });
   };
+
+  const token = params.get('ref');
+  if (token) {
+    const refId = decodeSongId(token);
+    if (refId === null) {
+      warn('指定が正しくないため、通常の曲選択にします');
+    } else {
+      try {
+        const song = await loadSong(refId);
+        return { ...song, songs: [] };
+      } catch (e) {
+        warn(`曲を読めないため demo を使います: ${reason(e)}`);
+        return { chart: CHARTS.demo, title: 'demo', warnings, id: 'demo', songs: [] };
+      }
+    }
+  }
+
+  const requested = params.get('chart');
+  // in 演算子だと constructor / __proto__ などの継承されたプロパティも真になる。自前のキーだけを見る
+  if (requested !== null && Object.hasOwn(CHARTS, requested)) {
+    return { chart: CHARTS[requested], title: requested, warnings, id: requested, songs: [] };
+  }
+
   /** @type {SongEntry[]} */
   let songs = [];
   const demo = () => ({ chart: CHARTS.demo, title: 'demo', warnings, id: 'demo', songs });

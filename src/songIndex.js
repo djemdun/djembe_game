@@ -119,3 +119,24 @@ export function restrictSongs(index, values) {
   const songs = index.songs.filter((s) => s.id === index.default || (s.groups ?? []).some((g) => tokens.includes(g)));
   return { index: { ...index, songs }, warnings };
 }
+
+const SONG_KEY = 'djembe-song-key';
+
+/** @param {string} text */
+const xorKey = (text) => Array.from(text, (c, i) => String.fromCharCode(c.charCodeAt(0) ^ SONG_KEY.charCodeAt(i % SONG_KEY.length))).join('');
+
+/** @param {string} id */
+export function encodeSongId(id) {
+  return btoa(xorKey(id)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** @param {string} token @returns {string | null} */
+export function decodeSongId(token) {
+  if (!/^[A-Za-z0-9_-]+$/.test(token)) return null;
+  try {
+    const id = xorKey(atob(token.replace(/-/g, '+').replace(/_/g, '/')));
+    return ID_PATTERN.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}

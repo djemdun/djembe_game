@@ -1,11 +1,10 @@
 {
   "default": "standard",
-  "groupDefaults": { "shinakura": "bkj", "singha4": "djole" },
+  "groupDefaults": { "shinakura": "fra", "singha4": "djole" },
   "songs": [
     { "id": "standard", "title": "Standard" },
     { "id": "fra", "title": "Fra", "groups": ["shinakura"] },
     { "id": "djole", "title": "Djole", "groups": ["singha4"] },
-    { "id": "dansa", "title": "Dansa", "groups": ["singha4"] },
-    { "id": "bkj", "title": "bkj", "groups": ["shinakura"] }
+    { "id": "dansa", "title": "Dansa", "groups": ["singha4"] }
   ]
 }

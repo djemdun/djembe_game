@@ -336,3 +336,10 @@ test('手の印: 時間を占めない。後ろに音がない印は警告', () 
   assert.ok(r.warnings.some((w) => w.message.includes('手の印の後ろに音がありません')));
   assert.ok(!r.warnings.some((w) => w.message.includes('文字です')));
 });
+
+test('「ー」は「ッ」と同じ休符(警告なし・位置も同じ)', () => {
+  const a = parseBody('[A]\nドーートッッッッッッッッッッッッ');
+  const b = parseBody('[A]\nドッットッッッッッッッッッッッッ');
+  assert.deepEqual(a.warnings, []);
+  assert.deepEqual(a.chart.notes, b.chart.notes);
+});

@@ -17,6 +17,7 @@
  */
 
 export const REST_CHAR = 'ッ';
+export const REST_CHARS = Object.freeze([REST_CHAR, 'ー']);
 /** @type {Readonly<Record<string, { sound: Sound, flam: boolean }>>} */
 export const NOTE_CHARS = Object.freeze({
   'ド': { sound: 'low', flam: false },
@@ -287,7 +288,7 @@ function buildPartNotes(items, warnings, autoPlay, sequential) {
   };
   /** @param {string} ch @param {number} line @returns {{ sound: Sound, flam: boolean } | null} */
   const noteOf = (ch, line) => {
-    if (ch === REST_CHAR) return null;
+    if (REST_CHARS.includes(ch)) return null;
     const def = NOTE_CHARS[ch];
     if (!def) warnings.push({ line, message: `未対応の文字「${ch}」を休符として扱います` });
     return def ?? null;
